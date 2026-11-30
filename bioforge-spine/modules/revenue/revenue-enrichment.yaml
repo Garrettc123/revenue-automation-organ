@@ -1,0 +1,69 @@
+id: revenue-enrichment
+family: Revenue
+version: 0.2.0
+display_name: Revenue Enrichment Organ
+purpose: Enrich captured leads with TREC, trades data, and first-response gap scoring before outreach.
+
+ports:
+  requires:
+    - core.events
+    - core.audit
+    - rhns.cmc
+    - revenue.intake
+  provides:
+    - revenue.enrichment
+
+events:
+  in:
+    - name: lead.captured
+      schema: LeadCaptured
+  out:
+    - name: lead.enriched
+      schema: LeadEnriched
+
+schema:
+  objects:
+    - EnrichedLead
+  migrations: []
+
+policy:
+  scope:
+    - leads.read
+    - leads.write
+  forbidden:
+    - billing.charge
+
+health:
+  probes:
+    - liveness
+    - readiness
+  signals:
+    degraded: enrichment API latency > 2s
+    blocked: missing revenue.intake
+
+rhns:
+  planner: rgt+hrm
+  gate: cmc
+  commit_required_for: []
+  memory: federated-kg
+  audit: ledger
+
+detach:
+  order:
+    - deactivate enrichment workers
+    - freeze writes
+    - export enriched schema
+    - drop routes
+  retains:
+    - audit ledger rows
+  rollback: restore last certified schema version
+
+pricing:
+  sku: AI-AUDIT-299
+  pack: Revenue
+  model: snap-module
+  interval: one-time
+  notes: proof_hash=858ebb59ce7421a2c8b2a585204b3cca0e117a0a9927f0fcbadb903aef248ad7
+
+skeleton_hops:
+  - enrichment

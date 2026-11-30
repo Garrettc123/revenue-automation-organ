@@ -1,0 +1,70 @@
+id: revenue-checkout
+family: Revenue
+version: 0.2.0
+display_name: Revenue Checkout Organ
+purpose: Handle Stripe Checkout and Payment Link completion for live SKUs (LLA-47, MARS-750, etc.), emit order events only on paid=true and last4 != 4242.
+
+ports:
+  requires:
+    - core.events
+    - core.audit
+    - core.billing
+    - rhns.cmc
+  provides:
+    - revenue.checkout
+
+events:
+  in:
+    - name: checkout.session.completed
+      schema: StripeSession
+  out:
+    - name: order.paid
+      schema: OrderPaid
+
+schema:
+  objects:
+    - Order
+  migrations: []
+
+policy:
+  scope:
+    - billing.read
+  forbidden:
+    - billing.refund
+    - billing.charge
+
+health:
+  probes:
+    - liveness
+    - readiness
+  signals:
+    degraded: webhook delay > 5s
+    blocked: livemode + 4242
+
+rhns:
+  planner: rgt+hrm
+  gate: cmc
+  commit_required_for: []
+  memory: federated-kg
+  audit: ledger
+
+detach:
+  order:
+    - deactivate Stripe webhook
+    - freeze order writes
+    - export orders
+    - drop routes
+  retains:
+    - audit ledger rows
+    - proof certificates
+  rollback: restore last certified schema version
+
+pricing:
+  sku: MARS-750
+  pack: Revenue
+  model: snap-module
+  interval: monthly
+  notes: proof_hash=858ebb59ce7421a2c8b2a585204b3cca0e117a0a9927f0fcbadb903aef248ad7
+
+skeleton_hops:
+  - checkout

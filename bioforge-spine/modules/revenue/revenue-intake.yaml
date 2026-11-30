@@ -1,0 +1,71 @@
+id: revenue-intake
+family: Revenue
+version: 0.2.0
+display_name: Revenue Intake Organ
+purpose: Capture and normalize leads from DFW trades, real estate, and public forms into the core event bus with RHNS confidence gate.
+
+ports:
+  requires:
+    - core.identity
+    - core.events
+    - core.audit
+    - rhns.cmc
+  provides:
+    - revenue.intake
+
+events:
+  in:
+    - name: form.submitted
+      schema: FormSubmitted
+    - name: scrape.completed
+      schema: ScrapeCompleted
+  out:
+    - name: lead.captured
+      schema: LeadCaptured
+
+schema:
+  objects:
+    - Lead
+  migrations: []
+
+policy:
+  scope:
+    - leads.read
+    - leads.write
+  forbidden:
+    - billing.charge
+
+health:
+  probes:
+    - liveness
+    - readiness
+  signals:
+    degraded: intake latency > 500ms
+    blocked: missing core.events
+
+rhns:
+  planner: rgt+hrm
+  gate: cmc
+  commit_required_for: []
+  memory: federated-kg
+  audit: ledger
+
+detach:
+  order:
+    - deactivate form endpoints
+    - freeze lead writes
+    - export leads
+    - drop routes
+  retains:
+    - audit ledger rows
+  rollback: restore last certified schema version
+
+pricing:
+  sku: LLA-47
+  pack: Revenue
+  model: snap-module
+  interval: one-time
+  notes: proof_hash=858ebb59ce7421a2c8b2a585204b3cca0e117a0a9927f0fcbadb903aef248ad7
+
+skeleton_hops:
+  - intake

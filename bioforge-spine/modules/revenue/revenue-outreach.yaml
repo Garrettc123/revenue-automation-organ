@@ -1,0 +1,70 @@
+id: revenue-outreach
+family: Revenue
+version: 0.2.0
+display_name: Revenue Outreach Organ
+purpose: Generate and gate first-response outreach for Texas trades shops using LLA-47 wedge, with CMC commit required.
+
+ports:
+  requires:
+    - core.events
+    - core.audit
+    - rhns.cmc
+    - revenue.enrichment
+  provides:
+    - revenue.outreach
+
+events:
+  in:
+    - name: lead.enriched
+      schema: LeadEnriched
+  out:
+    - name: outreach.sent
+      schema: OutreachSent
+
+schema:
+  objects:
+    - OutreachMessage
+  migrations: []
+
+policy:
+  scope:
+    - outreach.send
+    - leads.read
+  forbidden:
+    - billing.charge
+
+health:
+  probes:
+    - liveness
+    - readiness
+  signals:
+    degraded: send queue lag > 10min
+    blocked: CMC commit denied
+
+rhns:
+  planner: rgt+hrm
+  gate: cmc
+  commit_required_for:
+    - outreach.send
+  memory: federated-kg
+  audit: ledger
+
+detach:
+  order:
+    - pause outreach queue
+    - freeze sends
+    - export templates
+    - drop routes
+  retains:
+    - audit ledger rows
+  rollback: restore last certified schema version
+
+pricing:
+  sku: LLA-47
+  pack: Revenue
+  model: snap-module
+  interval: one-time
+  notes: proof_hash=858ebb59ce7421a2c8b2a585204b3cca0e117a0a9927f0fcbadb903aef248ad7
+
+skeleton_hops:
+  - outreach
